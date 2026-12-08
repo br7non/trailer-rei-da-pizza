@@ -26,6 +26,8 @@ export default function App() {
   const [pw, setPw] = useState('')
   const [pwError, setPwError] = useState('')
   const [showCart, setShowCart] = useState(false)
+  const [justAdded, setJustAdded] = useState<string | null>(null)
+  const justAddedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [lastOrder, setLastOrder] = useState<Order | null>(() => {
     try { return JSON.parse(localStorage.getItem(LS_LAST) ?? 'null') as Order | null } catch { return null }
   })
@@ -36,6 +38,9 @@ export default function App() {
   const cartCount = useMemo(() => cart.reduce((n, i) => n + i.qty, 0), [cart])
 
   const addItem = (item: MenuItem) => {
+    setJustAdded(item.id)
+    if (justAddedTimer.current) clearTimeout(justAddedTimer.current)
+    justAddedTimer.current = setTimeout(() => setJustAdded(null), 1200)
     setCart((c) => {
       const found = c.find((x) => x.itemId === item.id && !x.observation)
       if (found) return c.map((x) => (x === found ? { ...x, qty: x.qty + 1 } : x))
@@ -70,23 +75,34 @@ export default function App() {
       {view === 'menu' && (
         <>
           <div className="hero">
-            <h1>{TRAILER.slogan}</h1>
+            <h1>Qualidade e sabor <em>encontra aqui</em> no Rei da Pizza</h1>
             <p>Entregas e retiradas · Pagamento na entrega ou na retirada: Pix, cartão ou dinheiro.</p>
-            <span className="badge">Combos a partir de R$ 55,00</span>
+            <div className="chips">
+              <span className="chip">Pizza R$ 46 + Refri 2L grátis</span>
+              <span className="chip alt">Frete a partir de R$ 6</span>
+              <span className="chip alt">Peça em 1 minuto</span>
+            </div>
+            <br /><a className="cta" href="#cat-combos">Ver cardápio ↓</a>
+            <br /><span className="badge">Combos a partir de R$ 55,00</span>
           </div>
+          <nav className="catnav" aria-label="Categorias do cardápio">
+            {(Object.keys(CATEGORY_LABELS) as (keyof typeof CATEGORY_LABELS)[]).map((cat) => (
+              <a key={cat} href={`#cat-${cat}`}>{CATEGORY_LABELS[cat]}</a>
+            ))}
+          </nav>
           <div className="wrap">
             <div className="notice">
               <strong>Acompanhar pedido:</strong> depois de pedir, toque em “Acompanhar pedido” abaixo e informe o número do pedido e o telefone. O status atualiza sozinho.
               <br /><button className="btn ghost" onClick={() => setView('tracking')}>Acompanhar pedido</button>
             </div>
             {(Object.keys(CATEGORY_LABELS) as (keyof typeof CATEGORY_LABELS)[]).map((cat) => (
-              <section key={cat}>
+              <section key={cat} id={`cat-${cat}`} className="menu-cat">
                 <h2 className="cat">{CATEGORY_LABELS[cat]}</h2>
                 <div className="grid">
                   {MENU.filter((m) => m.category === cat).map((item) => {
                     const inCart = cart.find((x) => x.itemId === item.id)
                     return (
-                      <article className="card" key={item.id}>
+                      <article className={`card ${justAdded === item.id ? 'added' : ''}`} key={item.id}>
                         <img src={item.image} alt={`Foto de ${item.name}`} loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                         <div className="body">
                           <h3>{item.name}</h3>
@@ -100,7 +116,7 @@ export default function App() {
                               <button aria-label="Adicionar" onClick={() => setQty(item.id, 1)}>+</button>
                             </div>
                           ) : (
-                            <button className="addbtn" onClick={() => addItem(item)}>Adicionar</button>
+                            <button className={`addbtn ${justAdded === item.id ? 'added' : ''}`} onClick={() => addItem(item)}>{justAdded === item.id ? 'Adicionado ✓' : 'Adicionar'}</button>
                           )}
                         </div>
                       </article>
@@ -138,6 +154,13 @@ export default function App() {
       )}
 
       {view === 'owner' && owner && <Kitchen onLogout={logoutOwner} />}
+
+      {view === 'menu' && cartCount > 0 && !showCart && (
+        <button className="floating-cart" onClick={() => setShowCart(true)}>
+          <span><span className="count">{cartCount}</span> Ver sacola</span>
+          <span className="total">{BRL(cartTotal)}</span>
+        </button>
+      )}
 
       <footer className="footer">
         <p>{TRAILER.name} · {TRAILER.address}<br />Toda honra e glória a Deus</p>
